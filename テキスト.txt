@@ -1,0 +1,2124 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  Sparkles,
+  Clock,
+  Droplets,
+  ChevronRight,
+  X,
+  Download,
+  Share2,
+  Check,
+  RotateCcw,
+  FastForward,
+  Pause,
+  Play,
+  Coffee,
+  Wind,
+  Sun,
+  Moon,
+  Heart,
+  Trash2,
+  Eye,
+  EyeOff,
+  Scissors,
+  Volume2,
+  VolumeX,
+  Flame
+} from 'lucide-react';
+
+// ============================================================================
+// 1. TIME-OF-DAY ATMOSPHERE & TEA DATABASE (時間帯連動テーマ & 茶葉データ)
+// ============================================================================
+
+const ATMOSPHERE_THEMES = {
+  morning: {
+    id: 'morning',
+    label: '朝霧の縁側',
+    en: 'MORNING MIST',
+    timeHint: '05:00 – 10:59',
+    bgClass: 'bg-[#F5F7F2]',
+    surfaceClass: 'bg-white/85 border-stone-200/80',
+    textMain: 'text-[#1A2118]',
+    textSub: 'text-stone-500',
+    ctaBg: 'bg-[#1D2B1E] text-[#F5F7F2]',
+    accentHex: '#4E7A51',
+    orb1: 'rgba(143, 188, 143, 0.32)',
+    orb2: 'rgba(220, 235, 210, 0.45)',
+    isDark: false,
+    recommendedTeas: ['asamushi_sencha', 'fukamushi_sencha', 'gyokuro'],
+    greeting: '朝霧が晴れるように、一煎目で頭を澄ませる。'
+  },
+  evening: {
+    id: 'evening',
+    label: '黄昏の焙じ',
+    en: 'TWILIGHT AMBER',
+    timeHint: '11:00 – 18:59',
+    bgClass: 'bg-[#F8F3EC]',
+    surfaceClass: 'bg-white/85 border-amber-900/10',
+    textMain: 'text-[#261C14]',
+    textSub: 'text-stone-500',
+    ctaBg: 'bg-[#362214] text-[#FBF6F0]',
+    accentHex: '#B86B28',
+    orb1: 'rgba(232, 165, 92, 0.30)',
+    orb2: 'rgba(245, 210, 175, 0.45)',
+    isDark: false,
+    recommendedTeas: ['hojicha', 'wakoucha', 'genmaicha'],
+    greeting: '傾く陽射しとともに、香ばしい湯気で肩の力を抜く。'
+  },
+  night: {
+    id: 'night',
+    label: '月夜の茶室',
+    en: 'MOONLIT TEA ROOM',
+    timeHint: '19:00 – 04:59',
+    bgClass: 'bg-[#0C0E0D]',
+    surfaceClass: 'bg-[#161917]/90 border-white/10',
+    textMain: 'text-[#ECEBE6]',
+    textSub: 'text-stone-400',
+    ctaBg: 'bg-[#1E2420] text-[#F2F1EC] border border-white/15',
+    accentHex: '#8FB996',
+    orb1: 'rgba(130, 170, 145, 0.16)',
+    orb2: 'rgba(235, 225, 190, 0.10)',
+    isDark: true,
+    recommendedTeas: ['kyobancha', 'kuromamecha', 'hojicha'],
+    greeting: '静寂と月明かりのなか、低カフェインの一服で心を鎮める。'
+  }
+};
+
+const TEA_DATABASE = {
+  asamushi_sencha: {
+    id: 'asamushi_sencha',
+    name: '浅蒸し煎茶',
+    reading: 'ASAMUSHI SENCHA',
+    category: '煎茶',
+    defaultTemp: 80,
+    baseSeconds: 60,
+    tagline: '透き通る黄金色と、凛とした若葉の香り',
+    description: '頭をクリアに切り替えたい時に最適。みずみずしい香りとキレのある渋みが背筋を伸ばします。',
+    liquidEnd: 'rgba(168, 198, 68, 0.84)',
+    leafColor: '#5B8731',
+    leafHighlight: '#9CC462',
+    foilColors: ['#DCE8B8', '#7FA142', '#D4AF37'],
+    defaultTag: '#作業前のスイッチ'
+  },
+  fukamushi_sencha: {
+    id: 'fukamushi_sencha',
+    name: '深蒸し煎茶',
+    reading: 'FUKAMUSHI SENCHA',
+    category: '煎茶',
+    defaultTemp: 75,
+    baseSeconds: 45,
+    tagline: 'とろりとした濃厚な旨味と鮮やかな深緑',
+    description: '茶葉を長く蒸すことで引き出されたコクと甘み。和菓子やチョコレートの甘さを上品に受け止めます。',
+    liquidEnd: 'rgba(54, 132, 68, 0.88)',
+    leafColor: '#296335',
+    leafHighlight: '#59A868',
+    foilColors: ['#B8DFC1', '#3E8E52', '#A8E6CF'],
+    defaultTag: '#甘いものと一緒に'
+  },
+  gyokuro: {
+    id: 'gyokuro',
+    name: '玉露',
+    reading: 'GYOKURO',
+    category: '玉露',
+    defaultTemp: 60,
+    baseSeconds: 120,
+    tagline: '出汁のように濃厚な旨味を、一滴ずつ味わう',
+    description: 'ぬるめのお湯でじっくりと抽出する最高峰の日本茶。豊かなテアニンが深いリラックスへ導きます。',
+    liquidEnd: 'rgba(116, 172, 76, 0.85)',
+    leafColor: '#3B6E22',
+    leafHighlight: '#7CB856',
+    foilColors: ['#CBE3B8', '#77A84F', '#E6D690'],
+    defaultTag: '#ご褒美の一杯'
+  },
+  hojicha: {
+    id: 'hojicha',
+    name: 'ほうじ茶',
+    reading: 'ROASTED HOJICHA',
+    category: '焙じ茶',
+    defaultTemp: 95,
+    baseSeconds: 30,
+    tagline: '香ばしい焙煎香に包まれる、深呼吸の時間',
+    description: 'カフェインが少なく胃にも優しい定番の癒やし茶。熱湯でさっと淹れることで立ち上る香りが心を解きます。',
+    liquidEnd: 'rgba(176, 102, 42, 0.86)',
+    leafColor: '#6E3E19',
+    leafHighlight: '#B87239',
+    foilColors: ['#EAD3BC', '#B56E38', '#E0A96D'],
+    defaultTag: '#夜のクールダウン'
+  },
+  genmaicha: {
+    id: 'genmaicha',
+    name: '玄米茶',
+    reading: 'GENMAICHA',
+    category: '玄米茶',
+    defaultTemp: 90,
+    baseSeconds: 35,
+    tagline: '炒り米の香ばしさと緑茶の軽やかな調和',
+    description: 'お米の甘く香ばしい風味が心をほぐします。軽い口当たりで、おやつタイムや食後にもぴったりです。',
+    liquidEnd: 'rgba(184, 176, 66, 0.84)',
+    leafColor: '#6B6E28',
+    leafHighlight: '#B5B352',
+    foilColors: ['#EAE6B5', '#B2AD46', '#F2D98D'],
+    defaultTag: '#甘いものと一緒に'
+  },
+  wakoucha: {
+    id: 'wakoucha',
+    name: '和紅茶',
+    reading: 'JAPANESE BLACK TEA',
+    category: '紅茶',
+    defaultTemp: 95,
+    baseSeconds: 90,
+    tagline: '渋みが少なく花のように優しい、日本の紅茶',
+    description: '日本の緑茶品種から作られた繊細な紅茶。ストレートでも自然な甘みがあり、焼き菓子と相性抜群です。',
+    liquidEnd: 'rgba(182, 58, 46, 0.85)',
+    leafColor: '#69221B',
+    leafHighlight: '#B5483A',
+    foilColors: ['#F2C8BE', '#C24D3C', '#E8998D'],
+    defaultTag: '#雨の日の読書'
+  },
+  kyobancha: {
+    id: 'kyobancha',
+    name: '京番茶',
+    reading: 'SMOKY KYOBANCHA',
+    category: '番茶',
+    defaultTemp: 95,
+    baseSeconds: 40,
+    tagline: '焚き火のようなスモーキーな香りで無心になる',
+    description: '京都で親しまれる独特の燻製香を持つ低カフェイン番茶。クセになる香ばしさが日常の喧騒から切り離します。',
+    liquidEnd: 'rgba(188, 138, 62, 0.84)',
+    leafColor: '#6E5022',
+    leafHighlight: '#BA8C45',
+    foilColors: ['#E8D8B9', '#B88940', '#D9B982'],
+    defaultTag: '#デジタルデトックス'
+  },
+  kuromamecha: {
+    id: 'kuromamecha',
+    name: '黒豆茶',
+    reading: 'ROASTED BLACK BEAN',
+    category: 'ノンカフェイン',
+    defaultTemp: 95,
+    baseSeconds: 60,
+    tagline: 'ほんのり甘い黒豆の香気、深夜の月夜に寄り添う',
+    description: '完全ノンカフェインでアントシアニン豊富。おやすみ前の静かな読書やストレッチのお供に最適です。',
+    liquidEnd: 'rgba(112, 74, 86, 0.85)',
+    leafColor: '#3D2730',
+    leafHighlight: '#7D5464',
+    foilColors: ['#D9C8D0', '#785263', '#B89CA8'],
+    defaultTag: '#月夜のひととき'
+  }
+};
+
+// 8通りの気分診断マッチングテーブル
+const DIAGNOSIS_MATCH_MAP = {
+  'focus-warm-plain': 'asamushi_sencha',
+  'focus-warm-sweet': 'fukamushi_sencha',
+  'focus-cool-plain': 'gyokuro',
+  'focus-cool-sweet': 'fukamushi_sencha',
+  'relax-warm-plain': 'hojicha',
+  'relax-warm-sweet': 'wakoucha',
+  'relax-cool-plain': 'kyobancha',
+  'relax-cool-sweet': 'kuromamecha'
+};
+
+const SWIPE_QUESTIONS = [
+  {
+    id: 'mind',
+    step: 'Q1 / 3',
+    question: 'いま、頭の中は\nどんな状態？',
+    sub: '直感で左右にスワイプ、またはタップ',
+    left: { value: 'relax', label: 'ぼーっとしたい', en: 'RELAX', icon: Moon },
+    right: { value: 'focus', label: 'スッキリしたい', en: 'FOCUS', icon: Sun }
+  },
+  {
+    id: 'temp',
+    step: 'Q2 / 3',
+    question: 'いまの体感や\n空気感はどう？',
+    sub: '心地よい温度感と香りを探ります',
+    left: { value: 'warm', label: 'ほっと温まりたい', en: 'WARM', icon: Coffee },
+    right: { value: 'cool', label: 'すっと整えたい', en: 'CALM', icon: Wind }
+  },
+  {
+    id: 'snack',
+    step: 'Q3 / 3',
+    question: '今日のお供に\n甘いものはある？',
+    sub: 'ペアリングに合わせて渋みを調整します',
+    left: { value: 'plain', label: 'なにもなし', en: 'PLAIN', icon: Droplets },
+    right: { value: 'sweet', label: '甘いものがある', en: 'SWEET', icon: Heart }
+  }
+];
+
+const VESSEL_OPTIONS = [
+  { id: 'kyusu', label: '急須', water: '150ml', timeFactor: 1.0 },
+  { id: 'teabag', label: 'ティーバッグ', water: '200ml', timeFactor: 1.15 },
+  { id: 'mug', label: 'マグ直淹れ', water: '220ml', timeFactor: 1.25 }
+];
+
+const STRENGTH_LEVELS = [
+  { taps: 1, label: 'さっぱり・一煎目', short: '1煎目・軽やか', factor: 0.85 },
+  { taps: 2, label: '標準・まろやか', short: '標準・調和', factor: 1.0 },
+  { taps: 3, label: '濃厚・じっくり', short: '濃厚・深み', factor: 1.3 }
+];
+
+const TEA_OMIKUJI_LIST = [
+  { rank: '大吉・一煎目', verse: '急がば回れ、湯冷ましの一呼吸が甘みを呼ぶ。' },
+  { rank: '吉・茶柱', verse: '立ち上る湯気の向こうに、新しい閃きが宿る日。' },
+  { rank: '中吉・余白', verse: 'スマホを伏せて過ごす五分間が、今日一番の贅沢になる。' },
+  { rank: '小吉・二煎目', verse: '一度目より二度目。ゆっくり開く茶葉のように運気も開く。' },
+  { rank: '大吉・月影', verse: '静かな水面のように心を澄ませば、答えは自然と見えてくる。' },
+  { rank: '吉・若葉', verse: '深呼吸ひとつで空気は変わる。肩の力を抜いて吉。' }
+];
+
+const MOOD_TAGS = [
+  '#夜のクールダウン',
+  '#作業前のスイッチ',
+  '#月夜のひととき',
+  '#甘いものと一緒に',
+  '#デジタルデトックス',
+  '#朝の一呼吸',
+  '#サウナ上がりの一服'
+];
+
+const INITIAL_ARCHIVE_RECEIPTS = [
+  {
+    id: 'rcpt-101',
+    serialNo: '0041',
+    teaId: 'fukamushi_sencha',
+    teaName: '深蒸し煎茶',
+    reading: 'FUKAMUSHI SENCHA',
+    atmosphereLabel: '朝霧の縁側',
+    temp: 75,
+    strengthLabel: '標準・まろやか',
+    strengthTaps: 2,
+    vessel: '急須',
+    tag: '#朝の一呼吸',
+    memo: '湯気の香りで頭がクリアになった朝。',
+    omikuji: TEA_OMIKUJI_LIST[0],
+    dateStr: '2026.12.11  08:15',
+    foilColors: TEA_DATABASE.fukamushi_sencha.foilColors
+  },
+  {
+    id: 'rcpt-102',
+    serialNo: '0042',
+    teaId: 'kyobancha',
+    teaName: '京番茶',
+    reading: 'SMOKY KYOBANCHA',
+    atmosphereLabel: '月夜の茶室',
+    temp: 95,
+    strengthLabel: '濃厚・じっくり',
+    strengthTaps: 3,
+    vessel: 'マグ直淹れ',
+    tag: '#月夜のひととき',
+    memo: '焚き火のような香りで深い眠りへ。',
+    omikuji: TEA_OMIKUJI_LIST[4],
+    dateStr: '2026.12.10  23:10',
+    foilColors: TEA_DATABASE.kyobancha.foilColors
+  }
+];
+
+// ============================================================================
+// 2. WEB AUDIO API SOUND EFFECTS (湯沸かし音・完了チャイム・レシート音)
+// ============================================================================
+
+function playRippleTone(taps) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const freqs = [523.25, 659.25, 783.99];
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freqs[(taps - 1) % 3], ctx.currentTime);
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.48);
+  } catch (e) {}
+}
+
+function playGentleChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const playTone = (freq, startTime, duration, volume) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, startTime);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + duration);
+    };
+    const now = ctx.currentTime;
+    playTone(587.33, now, 1.8, 0.11);
+    playTone(880.0, now + 0.25, 2.0, 0.08);
+    playTone(1318.51, now + 0.55, 2.4, 0.05);
+  } catch (e) {}
+}
+
+function playPrinterAndTearSound(type = 'print') {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const bufferSize = ctx.sampleRate * (type === 'tear' ? 0.28 : 0.45);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      // 感熱紙の微細なクリック＆紙を切り離す質感ノイズ
+      const pulse = type === 'print' ? (i % 900 < 120 ? 1 : 0.15) : 1;
+      data[i] = (Math.random() * 2 - 1) * pulse * Math.exp(-i / (bufferSize * 0.6));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = type === 'tear' ? 2400 : 1400;
+
+    const gain = ctx.createGain();
+    gain.gain.value = type === 'tear' ? 0.16 : 0.07;
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start();
+  } catch (e) {}
+}
+
+// ============================================================================
+// 3. THERMAL RECEIPT 9:16 PNG GENERATOR (SNSシェア用レシート画像生成)
+// ============================================================================
+
+function generateReceiptSharePng(receipt) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1920;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  // 背景（モダンな和紙・ストーン調のフレーム）
+  const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1920);
+  bgGrad.addColorStop(0, receipt.foilColors[0]);
+  bgGrad.addColorStop(0.5, '#252624');
+  bgGrad.addColorStop(1, '#121312');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1080, 1920);
+
+  // レシート用紙（中央配置）
+  const rx = 150;
+  const ry = 170;
+  const rw = 780;
+  const rh = 1560;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 45;
+  ctx.shadowOffsetY = 24;
+  ctx.fillStyle = '#FAF8F3';
+  ctx.fillRect(rx, ry, rw, rh);
+  ctx.restore();
+
+  // 上下のギザギザ（感熱紙カットライン）
+  ctx.fillStyle = '#FAF8F3';
+  const teeth = 26;
+  const toothW = rw / teeth;
+  for (let i = 0; i < teeth; i++) {
+    // 上端
+    ctx.beginPath();
+    ctx.moveTo(rx + i * toothW, ry);
+    ctx.lineTo(rx + (i + 0.5) * toothW, ry - 16);
+    ctx.lineTo(rx + (i + 1) * toothW, ry);
+    ctx.fill();
+    // 下端
+    ctx.beginPath();
+    ctx.moveTo(rx + i * toothW, ry + rh);
+    ctx.lineTo(rx + (i + 0.5) * toothW, ry + rh + 16);
+    ctx.lineTo(rx + (i + 1) * toothW, ry + rh);
+    ctx.fill();
+  }
+
+  // レシート印字内容
+  ctx.fillStyle = '#1D1D1B';
+  ctx.textAlign = 'center';
+  ctx.font = '700 44px monospace';
+  ctx.fillText('IPUKU  TEA  RECEIPT', 540, ry + 115);
+
+  ctx.font = '400 24px monospace';
+  ctx.fillStyle = '#6E6D68';
+  ctx.fillText(`NO.${receipt.serialNo}  /  ${receipt.atmosphereLabel}`, 540, ry + 162);
+  ctx.fillText(receipt.dateStr, 540, ry + 202);
+
+  // 点線区切り
+  ctx.strokeStyle = '#C8C5BC';
+  ctx.setLineDash([8, 8]);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(rx + 55, ry + 245);
+  ctx.lineTo(rx + rw - 55, ry + 245);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ホログラム風シール印
+  const sealGrad = ctx.createLinearGradient(420, ry + 290, 660, ry + 470);
+  sealGrad.addColorStop(0, receipt.foilColors[0]);
+  sealGrad.addColorStop(0.5, receipt.foilColors[1]);
+  sealGrad.addColorStop(1, receipt.foilColors[2]);
+  ctx.fillStyle = sealGrad;
+  ctx.beginPath();
+  ctx.arc(540, ry + 380, 92, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 32px serif';
+  ctx.fillText('一服済', 540, ry + 392);
+
+  // 茶葉名
+  ctx.fillStyle = '#1D1D1B';
+  ctx.font = '700 66px serif';
+  ctx.fillText(receipt.teaName, 540, ry + 560);
+
+  ctx.fillStyle = '#75736E';
+  ctx.font = '500 24px monospace';
+  ctx.fillText(receipt.reading, 540, ry + 605);
+
+  // スペック明細（レシート風左右揃え）
+  const specs = [
+    ['淹れ方 / VESSEL', receipt.vessel],
+    ['湯温 / TEMP', `${receipt.temp} ℃`],
+    ['抽出 / STRENGTH', `${receipt.strengthLabel} (${'◎'.repeat(receipt.strengthTaps)})`],
+    ['気分 / MOOD', receipt.tag]
+  ];
+
+  let sy = ry + 700;
+  specs.forEach(([k, v]) => {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#6E6D68';
+    ctx.font = '400 25px monospace';
+    ctx.fillText(k, rx + 65, sy);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#1D1D1B';
+    ctx.font = '600 26px sans-serif';
+    ctx.fillText(v, rx + rw - 65, sy);
+    sy += 58;
+  });
+
+  // 点線区切り
+  ctx.strokeStyle = '#C8C5BC';
+  ctx.setLineDash([8, 8]);
+  ctx.beginPath();
+  ctx.moveTo(rx + 55, sy + 20);
+  ctx.lineTo(rx + rw - 55, sy + 20);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 今日の一服おみくじ枠
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#1D1D1B';
+  ctx.font = '700 30px serif';
+  ctx.fillText(`【 今日の一服おみくじ：${receipt.omikuji.rank} 】`, 540, sy + 95);
+
+  ctx.font = '400 27px serif';
+  ctx.fillStyle = '#3B3A36';
+  const verse = receipt.omikuji.verse;
+  if (verse.length > 18) {
+    ctx.fillText(verse.slice(0, 18), 540, sy + 150);
+    ctx.fillText(verse.slice(18), 540, sy + 192);
+  } else {
+    ctx.fillText(verse, 540, sy + 155);
+  }
+
+  if (receipt.memo) {
+    ctx.fillStyle = '#6E6D68';
+    ctx.font = '400 25px serif';
+    ctx.fillText(`MEMO: “${receipt.memo}”`, 540, sy + 265);
+  }
+
+  // バーコード風装飾
+  ctx.fillStyle = '#1D1D1B';
+  let bx = rx + 165;
+  const barcodePattern = [4, 2, 6, 2, 3, 5, 2, 4, 2, 6, 3, 2, 5, 4, 2, 3, 6, 2, 4, 3, 5, 2, 4];
+  barcodePattern.forEach((w, idx) => {
+    if (idx % 2 === 0) {
+      ctx.fillRect(bx, ry + rh - 165, w * 4, 65);
+    }
+    bx += w * 5 + 4;
+  });
+
+  ctx.font = '400 21px monospace';
+  ctx.fillStyle = '#75736E';
+  ctx.fillText('THANK YOU FOR TAKING A BREATH.', 540, ry + rh - 65);
+
+  return canvas.toDataURL('image/png');
+}
+
+// ============================================================================
+// 4. SENSORY BREW TUNER (長押し湯温調整 ＋ 波紋タップ濃さ調整)
+// ============================================================================
+
+function SensoryBrewTuner({ tea, onStartTimer, onBack, onClose }) {
+  const [vesselId, setVesselId] = useState('kyusu');
+  const [waterTemp, setWaterTemp] = useState(tea.defaultTemp);
+  const [isHeating, setIsHeating] = useState(false);
+  const [strengthTaps, setStrengthTaps] = useState(2);
+  const [ripples, setRipples] = useState([]);
+
+  const heatIntervalRef = useRef(null);
+
+  // 長押しで湯温を 60℃ -> 95℃ まで上昇（95℃を超えると60℃へ循環）
+  const startHeating = () => {
+    setIsHeating(true);
+    if (navigator.vibrate) navigator.vibrate(15);
+    heatIntervalRef.current = setInterval(() => {
+      setWaterTemp((prev) => {
+        const next = prev >= 95 ? 60 : prev + 1;
+        if (next % 5 === 0 && navigator.vibrate) {
+          navigator.vibrate(10);
+        }
+        return next;
+      });
+    }, 65);
+  };
+
+  const stopHeating = () => {
+    setIsHeating(false);
+    if (heatIntervalRef.current) {
+      clearInterval(heatIntervalRef.current);
+      heatIntervalRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (heatIntervalRef.current) clearInterval(heatIntervalRef.current);
+    };
+  }, []);
+
+  // 波紋タップで抽出の濃さ（1〜3段階）を切り替え
+  const handleRippleTap = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const nextTaps = strengthTaps >= 3 ? 1 : strengthTaps + 1;
+    setStrengthTaps(nextTaps);
+    playRippleTone(nextTaps);
+    if (navigator.vibrate) navigator.vibrate(18);
+
+    const id = Date.now() + Math.random();
+    setRipples((prev) => [...prev.slice(-4), { id, x, y }]);
+    setTimeout(() => {
+      setRipples((prev) => prev.filter((r) => r.id !== id));
+    }, 900);
+  };
+
+  // 温度に応じた色変化（60℃: 涼やかな青緑 -> 80℃: 琥珀 -> 95℃: 熱々の朱金）
+  const tempRatio = (waterTemp - 60) / 35;
+  const tempGlowColor =
+    tempRatio < 0.35
+      ? 'rgba(72, 169, 153, 0.35)'
+      : tempRatio < 0.72
+      ? 'rgba(217, 155, 56, 0.42)'
+      : 'rgba(214, 78, 52, 0.45)';
+
+  const vesselObj = VESSEL_OPTIONS.find((v) => v.id === vesselId) || VESSEL_OPTIONS[0];
+  const strengthObj = STRENGTH_LEVELS.find((s) => s.taps === strengthTaps) || STRENGTH_LEVELS[1];
+
+  // 湯温・器具・濃さから最適な秒数を自動計算
+  const tempSpeedFactor = waterTemp >= 90 ? 0.85 : waterTemp <= 65 ? 1.35 : 1.0;
+  const finalSeconds = Math.max(
+    15,
+    Math.round(tea.baseSeconds * vesselObj.timeFactor * strengthObj.factor * tempSpeedFactor)
+  );
+
+  return (
+    <div className="p-6 space-y-5 overflow-y-auto select-none">
+      {/* ヘッダー情報 */}
+      <div className="flex items-start justify-between">
+        <div>
+          <span className="text-[10px] font-mono tracking-widest uppercase text-stone-400">
+            SENSORY BREW TUNE
+          </span>
+          <h2 className="font-serif text-2xl font-bold text-[#1C1C1A] mt-0.5">
+            {tea.name}
+          </h2>
+          <p className="text-xs text-stone-500 mt-0.5">{tea.tagline}</p>
+        </div>
+        {onBack && (
+          <button
+            onClick={onBack}
+            className="text-xs text-stone-500 hover:text-stone-900 underline underline-offset-4"
+          >
+            診断に戻る
+          </button>
+        )}
+      </div>
+
+      {/* 五感チューナー：左「長押しで湯温」 / 右「波紋タップで濃さ」 */}
+      <div className="grid grid-cols-2 gap-3">
+        {/* 1. 長押し湯温コントロール */}
+        <button
+          type="button"
+          onMouseDown={startHeating}
+          onMouseUp={stopHeating}
+          onMouseLeave={stopHeating}
+          onTouchStart={(e) => {
+            e.preventDefault();
+            startHeating();
+          }}
+          onTouchEnd={stopHeating}
+          style={{
+            backgroundColor: tempGlowColor
+          }}
+          className={`relative h-40 rounded-3xl border border-black/10 p-4 flex flex-col items-center justify-between overflow-hidden transition-transform touch-none ${
+            isHeating ? 'scale-[0.97] ring-2 ring-amber-600/50' : 'hover:scale-[1.01]'
+          }`}
+        >
+          {/* 加熱中の泡アニメーション */}
+          {isHeating && (
+            <div className="absolute inset-0 pointer-events-none">
+              <span className="absolute bottom-3 left-1/4 w-2 h-2 rounded-full bg-white/70 animate-ping" />
+              <span className="absolute bottom-6 right-1/3 w-2.5 h-2.5 rounded-full bg-white/60 animate-bounce" />
+            </div>
+          )}
+
+          <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-stone-700">
+            <Flame className={`w-3.5 h-3.5 ${isHeating ? 'text-red-600 animate-pulse' : 'text-amber-700'}`} />
+            <span>長押しで湯温</span>
+          </div>
+
+          <div className="text-center my-auto">
+            <div className="font-serif text-3xl font-bold text-[#1C1C1A]">
+              {waterTemp}
+              <span className="text-sm font-sans ml-0.5">℃</span>
+            </div>
+            <div className="text-[10px] font-medium text-stone-700 mt-1">
+              {waterTemp <= 68
+                ? 'ぬるめ・旨味重視'
+                : waterTemp <= 84
+                ? '適温・まろやか'
+                : '熱々・香り立ち'}
+            </div>
+          </div>
+
+          <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-white/75 text-stone-700 font-medium">
+            {isHeating ? '温め中…離して決定' : '指を長押しして調整'}
+          </span>
+        </button>
+
+        {/* 2. 波紋タップ濃さコントロール */}
+        <div
+          onClick={handleRippleTap}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') handleRippleTap(e);
+          }}
+          className="relative h-40 rounded-3xl bg-white border border-stone-200/90 p-4 flex flex-col items-center justify-between overflow-hidden cursor-pointer active:scale-[0.98] transition-transform"
+        >
+          {/* 波紋エフェクト描画 */}
+          {ripples.map((r) => (
+            <span
+              key={r.id}
+              style={{ left: r.x, top: r.y }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full border-2 border-emerald-600/45 pointer-events-none ripple-expand"
+            />
+          ))}
+
+          <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-stone-600 z-10">
+            <Droplets className="w-3.5 h-3.5 text-emerald-700" />
+            <span>波紋タップで濃さ</span>
+          </div>
+
+          {/* 同心円インジケーター */}
+          <div className="relative flex items-center justify-center my-auto z-10">
+            <div className="flex items-center gap-1.5">
+              {[1, 2, 3].map((dot) => (
+                <span
+                  key={dot}
+                  className={`rounded-full transition-all duration-300 ${
+                    dot <= strengthTaps
+                      ? 'w-4 h-4 bg-[#1C1C1A] scale-110'
+                      : 'w-2.5 h-2.5 bg-stone-200'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="text-center z-10">
+            <div className="text-xs font-bold text-stone-800">{strengthObj.short}</div>
+            <div className="text-[10px] text-stone-400">タップで波紋を広げる</div>
+          </div>
+        </div>
+      </div>
+
+      {/* 器具選択（急須なしでもOK） */}
+      <div>
+        <div className="flex items-center justify-between text-xs mb-2">
+          <span className="font-semibold text-stone-700">手元の淹れ方</span>
+          <span className="font-mono text-stone-500">
+            目安 {vesselObj.water} / 約{finalSeconds}秒
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {VESSEL_OPTIONS.map((v) => (
+            <button
+              key={v.id}
+              onClick={() => setVesselId(v.id)}
+              className={`py-2.5 rounded-xl text-xs font-medium border transition-all ${
+                vesselId === v.id
+                  ? 'bg-[#1C1C1A] text-white border-[#1C1C1A] shadow-sm'
+                  : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
+              }`}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* タイマー開始ボタン */}
+      <button
+        onClick={() =>
+          onStartTimer({
+            tea,
+            vessel: vesselObj.label,
+            water: vesselObj.water,
+            temp: waterTemp,
+            strengthLabel: strengthObj.label,
+            strengthTaps,
+            seconds: finalSeconds
+          })
+        }
+        className="w-full py-4 rounded-2xl bg-[#1C1C1A] text-[#F7F6F2] font-semibold text-sm tracking-wide shadow-lg hover:bg-stone-800 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+      >
+        <span>茶葉にお湯を注ぐ（抽出開始）</span>
+        <ChevronRight className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
+
+// ============================================================================
+// 5. SWIPE MOOD DIAGNOSIS MODAL (直感スワイプ診断モーダル)
+// ============================================================================
+
+function DiagnosisModal({ onClose, onSelectTea }) {
+  const [stepIndex, setStepIndex] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [exitDirection, setExitDirection] = useState(null);
+  const [matchedTea, setMatchedTea] = useState(null);
+
+  const startPosRef = useRef({ x: 0, y: 0 });
+  const currentQuestion = SWIPE_QUESTIONS[stepIndex];
+
+  const handlePointerDown = (e) => {
+    if (exitDirection || matchedTea) return;
+    setIsDragging(true);
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    startPosRef.current = { x: clientX, y: clientY };
+  };
+
+  const handlePointerMove = (e) => {
+    if (!isDragging || exitDirection) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    setDragOffset({
+      x: clientX - startPosRef.current.x,
+      y: (clientY - startPosRef.current.y) * 0.25
+    });
+  };
+
+  const triggerChoice = (side) => {
+    if (exitDirection || !currentQuestion) return;
+    const chosenValue = side === 'left' ? currentQuestion.left.value : currentQuestion.right.value;
+    setExitDirection(side);
+    setIsDragging(false);
+
+    setTimeout(() => {
+      const updatedAnswers = { ...answers, [currentQuestion.id]: chosenValue };
+      setAnswers(updatedAnswers);
+      setDragOffset({ x: 0, y: 0 });
+      setExitDirection(null);
+
+      if (stepIndex < SWIPE_QUESTIONS.length - 1) {
+        setStepIndex((prev) => prev + 1);
+      } else {
+        const key = `${updatedAnswers.mind}-${updatedAnswers.temp}-${updatedAnswers.snack}`;
+        const teaId = DIAGNOSIS_MATCH_MAP[key] || 'fukamushi_sencha';
+        setMatchedTea(TEA_DATABASE[teaId]);
+      }
+    }, 250);
+  };
+
+  const handlePointerUp = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    if (dragOffset.x > 80) {
+      triggerChoice('right');
+    } else if (dragOffset.x < -80) {
+      triggerChoice('left');
+    } else {
+      setDragOffset({ x: 0, y: 0 });
+    }
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm animate-fadeIn"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-[#F7F6F2] text-[#1C1C1A] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+      >
+        {/* モーダルヘッダー */}
+        <div className="pt-3.5 pb-2.5 px-5 flex items-center justify-between border-b border-black/5">
+          <span className="text-[11px] tracking-widest uppercase text-stone-400 font-semibold">
+            {matchedTea ? 'YOUR PRESCRIPTION' : 'MOOD SWIPE'}
+          </span>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-full hover:bg-black/5 text-stone-500 transition-colors"
+            aria-label="閉じる"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* スワイプ3問 */}
+        {!matchedTea && currentQuestion && (
+          <div className="p-6 flex-1 flex flex-col justify-between select-none">
+            <div className="text-center mb-2">
+              <span className="inline-block px-3 py-1 rounded-full bg-stone-200/75 text-xs font-semibold tracking-widest text-stone-600">
+                {currentQuestion.step}
+              </span>
+              <p className="text-xs text-stone-400 mt-1.5">{currentQuestion.sub}</p>
+            </div>
+
+            <div className="relative h-68 my-2 flex items-center justify-center">
+              {stepIndex < SWIPE_QUESTIONS.length - 1 && (
+                <div className="absolute inset-x-4 top-3 bottom-1 rounded-3xl bg-white/60 border border-stone-200/80 scale-95" />
+              )}
+
+              <div
+                onMouseDown={handlePointerDown}
+                onMouseMove={handlePointerMove}
+                onMouseUp={handlePointerUp}
+                onMouseLeave={handlePointerUp}
+                onTouchStart={handlePointerDown}
+                onTouchMove={handlePointerMove}
+                onTouchEnd={handlePointerUp}
+                style={{
+                  transform: exitDirection
+                    ? `translateX(${exitDirection === 'right' ? 350 : -350}px) rotate(${
+                        exitDirection === 'right' ? 16 : -16
+                      }deg)`
+                    : `translate(${dragOffset.x}px, ${dragOffset.y}px) rotate(${dragOffset.x * 0.05}deg)`,
+                  transition: isDragging ? 'none' : 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)'
+                }}
+                className="relative w-full h-64 rounded-3xl bg-white border border-stone-200/90 shadow-lg p-6 flex flex-col justify-between cursor-grab active:cursor-grabbing touch-none"
+              >
+                <div className="flex justify-between items-center h-7">
+                  <span
+                    style={{ opacity: Math.min(1, Math.max(0, -dragOffset.x / 75)) }}
+                    className="px-2.5 py-0.5 rounded-lg border-2 border-amber-700 text-amber-800 font-bold text-xs -rotate-6"
+                  >
+                    {currentQuestion.left.label}
+                  </span>
+                  <span
+                    style={{ opacity: Math.min(1, Math.max(0, dragOffset.x / 75)) }}
+                    className="px-2.5 py-0.5 rounded-lg border-2 border-emerald-700 text-emerald-800 font-bold text-xs rotate-6"
+                  >
+                    {currentQuestion.right.label}
+                  </span>
+                </div>
+
+                <h3 className="font-serif text-2xl leading-relaxed font-semibold text-center text-[#1C1C1A] whitespace-pre-line">
+                  {currentQuestion.question}
+                </h3>
+
+                <div className="flex items-center justify-between text-[11px] text-stone-400 pt-2 border-t border-stone-100">
+                  <span>← {currentQuestion.left.label}</span>
+                  <span>{currentQuestion.right.label} →</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 mt-4">
+              <button
+                onClick={() => triggerChoice('left')}
+                className="py-3.5 px-3 rounded-2xl bg-white border border-stone-200 hover:bg-stone-100 active:scale-95 transition-all shadow-sm text-center"
+              >
+                <div className="text-[10px] tracking-widest text-stone-400">
+                  ← {currentQuestion.left.en}
+                </div>
+                <div className="text-sm font-semibold text-stone-800 mt-0.5">
+                  {currentQuestion.left.label}
+                </div>
+              </button>
+
+              <button
+                onClick={() => triggerChoice('right')}
+                className="py-3.5 px-3 rounded-2xl bg-white border border-stone-200 hover:bg-stone-100 active:scale-95 transition-all shadow-sm text-center"
+              >
+                <div className="text-[10px] tracking-widest text-stone-400">
+                  {currentQuestion.right.en} →
+                </div>
+                <div className="text-sm font-semibold text-stone-800 mt-0.5">
+                  {currentQuestion.right.label}
+                </div>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 診断結果 -> 五感チューナー（長押し温度＆波紋濃さ）へ直結 */}
+        {matchedTea && (
+          <SensoryBrewTuner
+            tea={matchedTea}
+            onStartTimer={onSelectTea}
+            onBack={() => {
+              setStepIndex(0);
+              setAnswers({});
+              setMatchedTea(null);
+            }}
+            onClose={onClose}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 6. GENERATIVE OPENING TEA LEAVES TIMER (茶葉が水中でゆっくり開くタイマー)
+// ============================================================================
+
+function GenerativeTeaTimer({ session, atmosphere, onCancel, onComplete }) {
+  const { tea, vessel, water, temp, strengthLabel, seconds: initialSeconds } = session;
+  const [totalSeconds, setTotalSeconds] = useState(initialSeconds);
+  const [elapsed, setElapsed] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [showDigits, setShowDigits] = useState(false);
+  const [isFinishing, setIsFinishing] = useState(false);
+
+  const progress = Math.min(1, totalSeconds > 0 ? elapsed / totalSeconds : 1);
+  const remaining = Math.max(0, Math.ceil(totalSeconds - elapsed));
+
+  useEffect(() => {
+    if (isPaused || isFinishing) return;
+    const interval = setInterval(() => {
+      setElapsed((prev) => {
+        const next = prev + 0.1;
+        if (next >= totalSeconds) {
+          clearInterval(interval);
+          setIsFinishing(true);
+          playGentleChime();
+          if (navigator.vibrate) navigator.vibrate([120, 80, 180]);
+          setTimeout(() => {
+            onComplete();
+          }, 1150);
+          return totalSeconds;
+        }
+        return next;
+      });
+    }, 100);
+    return () => clearInterval(interval);
+  }, [isPaused, isFinishing, totalSeconds, onComplete]);
+
+  // 7枚の茶葉（新芽・茎・揉み茶葉）のジェネラティブ開葉パラメータ
+  const leaves = useMemo(
+    () => [
+      { id: 1, baseX: 110, baseY: 255, targetX: 82, targetY: 165, rotStart: -12, rotEnd: -48, scaleStart: 0.42, scaleEnd: 1.05, delay: 0.0 },
+      { id: 2, baseX: 150, baseY: 262, targetX: 152, targetY: 145, rotStart: 8, rotEnd: 14, scaleStart: 0.45, scaleEnd: 1.18, delay: 0.08 },
+      { id: 3, baseX: 192, baseY: 256, targetX: 222, targetY: 170, rotStart: 16, rotEnd: 52, scaleStart: 0.40, scaleEnd: 1.02, delay: 0.14 },
+      { id: 4, baseX: 128, baseY: 266, targetX: 112, targetY: 205, rotStart: -22, rotEnd: -68, scaleStart: 0.38, scaleEnd: 0.92, delay: 0.2 },
+      { id: 5, baseX: 174, baseY: 265, targetX: 195, targetY: 212, rotStart: 20, rotEnd: 65, scaleStart: 0.38, scaleEnd: 0.95, delay: 0.25 },
+      { id: 6, baseX: 142, baseY: 268, targetX: 132, targetY: 118, rotStart: -5, rotEnd: -24, scaleStart: 0.35, scaleEnd: 0.85, delay: 0.3 },
+      { id: 7, baseX: 164, baseY: 268, targetX: 176, targetY: 122, rotStart: 6, rotEnd: 28, scaleStart: 0.35, scaleEnd: 0.85, delay: 0.35 }
+    ],
+    []
+  );
+
+  // 気泡パーティクル
+  const bubbles = useMemo(
+    () =>
+      Array.from({ length: 14 }, (_, idx) => ({
+        id: idx,
+        cx: 75 + ((idx * 37) % 155),
+        r: 1.8 + (idx % 3) * 1.1,
+        dur: 2.8 + (idx % 4) * 0.7,
+        delay: (idx * 0.35) % 3
+      })),
+    []
+  );
+
+  const isDark = atmosphere.isDark;
+  const liquidHeightPercent = 32 + progress * 46;
+
+  return (
+    <div
+      className={`fixed inset-0 z-50 flex flex-col justify-between overflow-hidden select-none transition-colors duration-700 ${
+        isDark ? 'bg-[#090B0A] text-[#ECEBE6]' : 'bg-[#F7F6F2] text-[#1C1C1A]'
+      }`}
+    >
+      {/* 深夜「月夜の茶室」モード時の月光オーブ */}
+      {isDark && (
+        <div className="absolute top-16 right-10 w-36 h-36 rounded-full bg-amber-100/10 blur-2xl pointer-events-none" />
+      )}
+
+      {/* 上部ミニマルヘッダー */}
+      <div className="relative z-20 px-6 pt-6 pb-3 flex items-center justify-between">
+        <button
+          onClick={onCancel}
+          className={`px-3.5 py-2 rounded-full backdrop-blur border text-xs font-medium flex items-center gap-1 shadow-sm ${
+            isDark
+              ? 'bg-white/10 border-white/15 text-stone-200 hover:bg-white/15'
+              : 'bg-white/80 border-black/5 text-stone-600 hover:text-stone-900'
+          }`}
+        >
+          <X className="w-3.5 h-3.5" />
+          <span>やめる</span>
+        </button>
+
+        <div className="text-right">
+          <div className="text-xs font-semibold tracking-wider">{tea.name}</div>
+          <div className={`text-[11px] ${isDark ? 'text-stone-400' : 'text-stone-500'}`}>
+            {temp}℃ ・ {strengthLabel} ・ {vessel} ({water})
+          </div>
+        </div>
+      </div>
+
+      {/* 中央：湯気 ＋ ジェネラティブ開葉アート */}
+      <div className="relative z-20 flex-1 flex flex-col items-center justify-center px-6 text-center pointer-events-none">
+        {/* ゆらめく湯気 */}
+        <div className="w-40 h-24 -mb-3">
+          <svg viewBox="0 0 200 120" className="w-full h-full overflow-visible">
+            <path
+              d="M68,110 C55,82 82,62 68,35 C55,12 72,4 68,0"
+              fill="none"
+              stroke={isDark ? 'rgba(235, 235, 225, 0.25)' : 'rgba(110, 105, 95, 0.26)'}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              className="steam-wisp-1"
+            />
+            <path
+              d="M102,115 C116,84 88,60 104,30 C118,8 98,2 104,-4"
+              fill="none"
+              stroke={isDark ? 'rgba(235, 235, 225, 0.34)' : 'rgba(110, 105, 95, 0.34)'}
+              strokeWidth="4"
+              strokeLinecap="round"
+              className="steam-wisp-2"
+            />
+            <path
+              d="M134,108 C122,82 146,60 132,34 C120,14 136,5 132,0"
+              fill="none"
+              stroke={isDark ? 'rgba(235, 235, 225, 0.22)' : 'rgba(110, 105, 95, 0.22)'}
+              strokeWidth="3"
+              strokeLinecap="round"
+              className="steam-wisp-3"
+            />
+          </svg>
+        </div>
+
+        {/* ジェネラティブ・アート：水中でゆっくり開く茶葉ベクター */}
+        <div className="relative w-72 h-72 flex items-center justify-center">
+          <svg viewBox="0 0 300 300" className="w-full h-full overflow-visible">
+            <defs>
+              <radialGradient id="vesselGlow" cx="50%" cy="55%" r="50%">
+                <stop offset="0%" stopColor={tea.liquidEnd} stopOpacity={0.28 + progress * 0.45} />
+                <stop offset="100%" stopColor={tea.liquidEnd} stopOpacity="0" />
+              </radialGradient>
+            </defs>
+
+            {/* 水中の柔らかな光の輪 */}
+            <circle cx="150" cy="175" r="118" fill="url(#vesselGlow)" />
+            <circle
+              cx="150"
+              cy="175"
+              r="116"
+              fill="none"
+              stroke={isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.07)'}
+              strokeWidth="1.2"
+              strokeDasharray="3 5"
+            />
+
+            {/* 上昇する微細気泡 */}
+            {bubbles.map((b) => (
+              <circle
+                key={b.id}
+                cx={b.cx}
+                cy="255"
+                r={b.r}
+                fill={isDark ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.75)'}
+                style={{
+                  animation: `bubbleRise ${b.dur}s ease-in ${b.delay}s infinite`
+                }}
+              />
+            ))}
+
+            {/* 7枚の茶葉が時間経過で底から浮かび上がり、丸まった葉がふっくら開く */}
+            {leaves.map((leaf) => {
+              const localP = Math.max(0, Math.min(1, (progress - leaf.delay) / (1 - leaf.delay * 0.6)));
+              // イージング（ゆっくりほどける感覚）
+              const ease = 1 - Math.pow(1 - localP, 2.2);
+
+              const cx = leaf.baseX + (leaf.targetX - leaf.baseX) * ease;
+              const cy = leaf.baseY + (leaf.targetY - leaf.baseY) * ease;
+              const rot = leaf.rotStart + (leaf.rotEnd - leaf.rotStart) * ease;
+              const scaleY = leaf.scaleStart + (leaf.scaleEnd - leaf.scaleStart) * ease;
+              // 横幅（開葉度）：最初は細く丸まっており、徐々にふっくら広がる
+              const leafSpread = 5 + ease * 19;
+
+              return (
+                <g
+                  key={leaf.id}
+                  transform={`translate(${cx}, ${cy}) rotate(${rot}) scale(${scaleY})`}
+                >
+                  {/* 茶葉の外形（ベジェ曲線で丸まりから開葉までモーフィング） */}
+                  <path
+                    d={`M 0,24 C -${leafSpread},8 -${leafSpread * 1.15},-16 0,-34 C ${
+                      leafSpread * 1.15
+                    },-16 ${leafSpread},8 0,24 Z`}
+                    fill={tea.leafColor}
+                    fillOpacity={0.78 + ease * 0.2}
+                    stroke={tea.leafHighlight}
+                    strokeWidth="1.2"
+                  />
+                  {/* 葉脈（開くにつれて浮かび上がる） */}
+                  <path
+                    d="M 0,20 L 0,-28"
+                    stroke={tea.leafHighlight}
+                    strokeWidth="1"
+                    strokeOpacity={0.25 + ease * 0.55}
+                    strokeLinecap="round"
+                  />
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        {/* マインドフルネス・メッセージ */}
+        <p className="font-serif text-lg sm:text-xl tracking-wide mt-1">
+          {isFinishing
+            ? '茶葉がふっくら開き、一服が整いました'
+            : progress < 0.35
+            ? 'お湯を含み、茶葉がゆっくりほどけています…'
+            : progress < 0.75
+            ? '気泡とともに、深い旨味と水色が広がります'
+            : 'もうすぐ、最も美しい飲み頃です'}
+        </p>
+
+        {/* 秒数はデフォルト非表示（タップで切替可能） */}
+        <div className="mt-3 pointer-events-auto">
+          <button
+            onClick={() => setShowDigits((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] border transition-all ${
+              isDark
+                ? 'bg-white/10 border-white/15 text-stone-300 hover:bg-white/15'
+                : 'bg-white/65 border-black/5 text-stone-500 hover:bg-white'
+            }`}
+          >
+            {showDigits ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+            <span>
+              {showDigits
+                ? `残り ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
+                : '茶葉の開きと水色で感じる（残り秒数を表示）'}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* 下部コントロール */}
+      <div className="relative z-20 px-6 pb-8 pt-3 flex items-center justify-center gap-3">
+        <button
+          onClick={() => setIsPaused((p) => !p)}
+          className={`px-5 py-3 rounded-2xl backdrop-blur border text-xs font-semibold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all ${
+            isDark
+              ? 'bg-white/15 border-white/15 text-white'
+              : 'bg-white/85 border-black/10 text-stone-800'
+          }`}
+        >
+          {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+          <span>{isPaused ? '再開する' : '一時停止'}</span>
+        </button>
+
+        {totalSeconds > 6 && !isFinishing && (
+          <button
+            onClick={() => {
+              setElapsed(0);
+              setTotalSeconds(5);
+              setIsPaused(false);
+            }}
+            className="px-4 py-3 rounded-2xl bg-stone-900 text-white border border-white/15 text-xs font-medium flex items-center gap-1.5 shadow-sm hover:bg-stone-800 active:scale-95 transition-all"
+          >
+            <FastForward className="w-3.5 h-3.5" />
+            <span>5秒で完了テスト</span>
+          </button>
+        )}
+      </div>
+
+      {/* 背景：時間経過で上昇＆色づく水色レイヤー */}
+      <div
+        style={{
+          height: `${liquidHeightPercent}%`,
+          backgroundColor: tea.liquidEnd,
+          opacity: isDark ? 0.18 + progress * 0.55 : 0.18 + progress * 0.68
+        }}
+        className="absolute inset-x-0 bottom-0 z-10 transition-all duration-300 ease-out pointer-events-none"
+      >
+        <div className="absolute -top-7 left-0 right-0 h-8 overflow-hidden">
+          <svg
+            viewBox="0 0 1200 120"
+            preserveAspectRatio="none"
+            className="w-[200%] h-full wave-motion"
+          >
+            <path
+              d="M0,60 C150,110 350,10 600,60 C850,110 1050,10 1200,60 L1200,120 L0,120 Z"
+              fill={tea.liquidEnd}
+            />
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 7. THERMAL RECEIPT PRINTER & TEAR-OFF OMIKUJI (感熱紙レシート印刷＆ちぎるUI)
+// ============================================================================
+
+function ThermalReceiptPrinterModal({ session, atmosphere, serialCount, onSaveReceipt, onDiscard }) {
+  const { tea, vessel, temp, strengthLabel, strengthTaps } = session;
+  const [selectedTag, setSelectedTag] = useState(tea.defaultTag || MOOD_TAGS[0]);
+  const [memo, setMemo] = useState('');
+  const [isPrinted, setIsPrinted] = useState(false);
+  const [tearDragX, setTearDragX] = useState(0);
+  const [isTornOff, setIsTornOff] = useState(false);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [downloadMsg, setDownloadMsg] = useState('');
+
+  const tearStartXRef = useRef(null);
+
+  // 印刷スライドアニメーション＆印字音
+  useEffect(() => {
+    playPrinterAndTearSound('print');
+    const t = setTimeout(() => setIsPrinted(true), 120);
+    return () => clearTimeout(t);
+  }, []);
+
+  // ランダムな「今日の一服おみくじ」と日時を固定生成
+  const receiptMeta = useMemo(() => {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    const omikuji = TEA_OMIKUJI_LIST[Math.floor(Math.random() * TEA_OMIKUJI_LIST.length)];
+    return {
+      serialNo: String(serialCount + 41).padStart(4, '0'),
+      dateStr: `${yyyy}.${mm}.${dd}  ${hh}:${min}`,
+      omikuji
+    };
+  }, [serialCount]);
+
+  const currentReceipt = {
+    id: `rcpt-${Date.now()}`,
+    serialNo: receiptMeta.serialNo,
+    teaId: tea.id,
+    teaName: tea.name,
+    reading: tea.reading,
+    atmosphereLabel: atmosphere.label,
+    temp,
+    strengthLabel,
+    strengthTaps,
+    vessel,
+    tag: selectedTag,
+    memo: memo.trim(),
+    omikuji: receiptMeta.omikuji,
+    dateStr: receiptMeta.dateStr,
+    foilColors: tea.foilColors
+  };
+
+  // ホログラム印の3D傾き反応
+  const handleCardMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const nx = ((clientX - rect.left) / rect.width - 0.5) * 24;
+    const ny = ((clientY - rect.top) / rect.height - 0.5) * -24;
+    setTilt({ x: nx, y: ny });
+  };
+
+  // ミシン目を横にスライドしてちぎる操作
+  const handleTearStart = (e) => {
+    if (isTornOff) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    tearStartXRef.current = clientX;
+  };
+
+  const handleTearMove = (e) => {
+    if (tearStartXRef.current === null || isTornOff) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const delta = Math.max(0, Math.min(220, clientX - tearStartXRef.current));
+    setTearDragX(delta);
+    if (delta > 145) {
+      completeTearOff();
+    }
+  };
+
+  const handleTearEnd = () => {
+    if (!isTornOff && tearDragX <= 145) {
+      setTearDragX(0);
+    }
+    tearStartXRef.current = null;
+  };
+
+  const completeTearOff = () => {
+    if (isTornOff) return;
+    setIsTornOff(true);
+    setTearDragX(220);
+    playPrinterAndTearSound('tear');
+    if (navigator.vibrate) navigator.vibrate([40, 30, 80]);
+    setTimeout(() => {
+      onSaveReceipt(currentReceipt);
+    }, 680);
+  };
+
+  const handleDownloadPng = () => {
+    const url = generateReceiptSharePng(currentReceipt);
+    if (!url) return;
+    const a = document.createElement('a');
+    a.download = `IPUKU_RECEIPT_${currentReceipt.serialNo}.png`;
+    a.href = url;
+    a.click();
+    setDownloadMsg('9:16 レシート画像を保存しました');
+    setTimeout(() => setDownloadMsg(''), 2500);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-start sm:justify-center bg-black/65 backdrop-blur-md p-4 overflow-y-auto animate-fadeIn">
+      <div className="w-full max-w-sm flex flex-col items-center my-auto">
+        {/* プリンター排出口スロット */}
+        <div className="w-full bg-[#1C1D1B] rounded-t-2xl px-5 pt-3.5 pb-3 border-b-4 border-stone-950 shadow-xl flex items-center justify-between text-stone-300 z-20">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="text-[11px] font-mono tracking-widest uppercase">
+              IPUKU THERMAL PRINTER
+            </span>
+          </div>
+          <button
+            onClick={onDiscard}
+            className="p-1 rounded-full hover:bg-white/10 text-stone-400"
+            aria-label="閉じる"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* 排出口の黒いスリット */}
+        <div className="w-[94%] h-2.5 bg-black rounded-b-lg shadow-inner z-20" />
+
+        {/* ミシン目（ここを横にスワイプまたはタップでちぎる） */}
+        <div
+          onMouseDown={handleTearStart}
+          onMouseMove={handleTearMove}
+          onMouseUp={handleTearEnd}
+          onMouseLeave={handleTearEnd}
+          onTouchStart={handleTearStart}
+          onTouchMove={handleTearMove}
+          onTouchEnd={handleTearEnd}
+          onClick={completeTearOff}
+          className="w-[88%] bg-[#FAF8F3] border-b-2 border-dashed border-stone-400 py-2 px-3 flex items-center justify-between cursor-pointer select-none z-20 relative overflow-hidden group"
+          title="右にスワイプ、またはタップしてレシートを切り離す"
+        >
+          {/* スワイプ進行度バー */}
+          <div
+            style={{ width: `${(tearDragX / 150) * 100}%` }}
+            className="absolute inset-y-0 left-0 bg-amber-500/15 pointer-events-none transition-all duration-75"
+          />
+          <div className="flex items-center gap-1.5 text-[11px] font-mono text-stone-600 z-10">
+            <Scissors className="w-3.5 h-3.5 text-stone-700 group-hover:translate-x-1 transition-transform" />
+            <span>{isTornOff ? '切り離し完了！保存中…' : '右へスワイプ / タップでちぎって保存'}</span>
+          </div>
+          <span className="text-[10px] font-mono text-stone-400 z-10">TEAR →</span>
+        </div>
+
+        {/* 感熱紙レシート本体（上からジーッとせり出し、ちぎると下に落ちる） */}
+        <div
+          onMouseMove={handleCardMove}
+          onTouchMove={handleCardMove}
+          style={{
+            transform: isTornOff
+              ? 'translateY(42px) rotate(3deg) scale(0.97)'
+              : isPrinted
+              ? 'translateY(0)'
+              : 'translateY(-65%)',
+            opacity: isTornOff ? 0.35 : 1,
+            transition: 'transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease'
+          }}
+          className="w-[88%] bg-[#FAF8F3] text-[#1D1D1B] px-5 pt-4 pb-6 shadow-2xl relative z-10 receipt-bottom-edge"
+        >
+          {/* レシート上部印字 */}
+          <div className="text-center border-b border-dashed border-stone-300 pb-3">
+            <div className="font-mono text-xs font-bold tracking-[0.2em]">
+              IPUKU TEA RECEIPT
+            </div>
+            <div className="font-mono text-[10px] text-stone-500 mt-0.5">
+              NO.{receiptMeta.serialNo} ・ {atmosphere.label}
+            </div>
+            <div className="font-mono text-[10px] text-stone-400">
+              {receiptMeta.dateStr}
+            </div>
+          </div>
+
+          {/* 3D傾き反応 ホログラム箔押しシール ＋ 茶葉名 */}
+          <div className="py-4 flex items-center gap-3.5 border-b border-dashed border-stone-300">
+            <div
+              style={{
+                background: `linear-gradient(${135 + tilt.x * 3}deg, ${tea.foilColors[0]}, ${
+                  tea.foilColors[1]
+                }, ${tea.foilColors[2]})`,
+                transform: `perspective(300px) rotateX(${tilt.y}deg) rotateY(${tilt.x}deg)`
+              }}
+              className="w-14 h-14 rounded-full shrink-0 shadow-md flex items-center justify-center text-white font-serif text-xs font-bold tracking-widest border border-white/60 transition-transform duration-150"
+            >
+              一服済
+            </div>
+            <div>
+              <div className="font-mono text-[9px] tracking-widest text-stone-400">
+                {tea.reading}
+              </div>
+              <h3 className="font-serif text-2xl font-bold leading-tight">{tea.name}</h3>
+              <div className="text-[11px] font-mono text-stone-600 mt-0.5">
+                {vessel} / {temp}℃ / {'◎'.repeat(strengthTaps)}
+              </div>
+            </div>
+          </div>
+
+          {/* 今日の一服おみくじ */}
+          <div className="my-3.5 p-3 rounded-xl bg-stone-200/55 border border-stone-300/70 text-center">
+            <div className="text-[10px] font-mono tracking-widest text-stone-500">
+              TODAY&apos;S TEA FORTUNE
+            </div>
+            <div className="font-serif text-sm font-bold text-stone-900 mt-0.5">
+              【 {receiptMeta.omikuji.rank} 】
+            </div>
+            <p className="font-serif text-xs text-stone-700 leading-relaxed mt-1">
+              {receiptMeta.omikuji.verse}
+            </p>
+          </div>
+
+          {/* タグ選択 & ひとこと印字入力 */}
+          <div className="space-y-2.5 pt-1">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              {MOOD_TAGS.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setSelectedTag(tag)}
+                  className={`shrink-0 px-2.5 py-1 rounded text-[10px] font-mono transition-colors ${
+                    selectedTag === tag
+                      ? 'bg-[#1D1D1B] text-white'
+                      : 'bg-stone-200/70 text-stone-600 hover:bg-stone-300/70'
+                  }`}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="text"
+              maxLength={28}
+              value={memo}
+              onChange={(e) => setMemo(e.target.value)}
+              placeholder="レシートにひとこと印字（任意・28文字まで）"
+              className="w-full px-3 py-2 rounded-lg bg-white border border-stone-300 text-xs font-serif focus:outline-none focus:border-stone-600"
+            />
+          </div>
+
+          {/* レシート下部バーコード風ライン */}
+          <div className="mt-4 pt-3 border-t border-dashed border-stone-300 flex flex-col items-center">
+            <div className="h-6 w-44 opacity-75 barcode-stripes" />
+            <span className="font-mono text-[9px] text-stone-400 mt-1">
+              THANK YOU FOR TAKING A BREATH
+            </span>
+          </div>
+        </div>
+
+        {/* 下部アクションボタン */}
+        <div className="w-[88%] mt-4 space-y-2">
+          {downloadMsg && (
+            <div className="py-1.5 px-3 rounded-xl bg-emerald-900/90 text-emerald-100 text-xs text-center">
+              {downloadMsg}
+            </div>
+          )}
+
+          <button
+            onClick={completeTearOff}
+            className="w-full py-3.5 rounded-2xl bg-[#FAF8F3] text-[#1D1D1B] font-semibold text-xs shadow-lg hover:bg-white active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+          >
+            <Scissors className="w-4 h-4" />
+            <span>レシートをちぎって保存する</span>
+          </button>
+
+          <button
+            onClick={handleDownloadPng}
+            className="w-full py-2.5 rounded-2xl bg-white/15 text-white border border-white/20 text-xs font-medium hover:bg-white/25 transition-all flex items-center justify-center gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>9:16 シェア画像をダウンロード</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 8. RECEIPT ARCHIVE DETAIL MODAL (アーカイブ詳細＆再シェア)
+// ============================================================================
+
+function ReceiptDetailModal({ receipt, onClose, onDelete }) {
+  const [savedToast, setSavedToast] = useState(false);
+
+  const handleShareImage = () => {
+    const url = generateReceiptSharePng(receipt);
+    if (!url) return;
+    const a = document.createElement('a');
+    a.download = `IPUKU_RECEIPT_${receipt.serialNo}.png`;
+    a.href = url;
+    a.click();
+    setSavedToast(true);
+    setTimeout(() => setSavedToast(false), 2500);
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-5 bg-black/65 backdrop-blur-sm animate-fadeIn"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xs flex flex-col items-center space-y-4"
+      >
+        {/* レシートカード本体 */}
+        <div className="w-full bg-[#FAF8F3] text-[#1D1D1B] p-6 shadow-2xl receipt-top-edge receipt-bottom-edge relative">
+          <div className="flex items-center justify-between font-mono text-[10px] text-stone-500 border-b border-dashed border-stone-300 pb-2.5">
+            <span>NO.{receipt.serialNo}</span>
+            <span>{receipt.dateStr}</span>
+          </div>
+
+          <div className="py-4 flex items-center gap-3.5 border-b border-dashed border-stone-300">
+            <div
+              style={{
+                background: `linear-gradient(135deg, ${receipt.foilColors[0]}, ${receipt.foilColors[1]}, ${receipt.foilColors[2]})`
+              }}
+              className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center text-white font-serif text-[11px] font-bold shadow"
+            >
+              一服済
+            </div>
+            <div>
+              <div className="font-mono text-[9px] text-stone-400">{receipt.reading}</div>
+              <h3 className="font-serif text-2xl font-bold">{receipt.teaName}</h3>
+              <div className="font-mono text-[10px] text-stone-600">
+                {receipt.atmosphereLabel} ・ {receipt.temp}℃
+              </div>
+            </div>
+          </div>
+
+          <div className="py-3 space-y-1.5 text-xs border-b border-dashed border-stone-300">
+            <div className="flex justify-between font-mono text-[11px]">
+              <span className="text-stone-500">VESSEL / STRENGTH</span>
+              <span>
+                {receipt.vessel} ({'◎'.repeat(receipt.strengthTaps || 2)})
+              </span>
+            </div>
+            <div className="flex justify-between font-mono text-[11px]">
+              <span className="text-stone-500">MOOD TAG</span>
+              <span className="font-sans font-semibold">{receipt.tag}</span>
+            </div>
+          </div>
+
+          {receipt.omikuji && (
+            <div className="mt-3 p-2.5 rounded-lg bg-stone-200/55 text-center">
+              <div className="font-serif text-xs font-bold">
+                【 おみくじ：{receipt.omikuji.rank} 】
+              </div>
+              <p className="font-serif text-[11px] text-stone-700 mt-0.5">
+                {receipt.omikuji.verse}
+              </p>
+            </div>
+          )}
+
+          {receipt.memo && (
+            <p className="mt-3 text-center font-serif text-xs text-stone-600">
+              “ {receipt.memo} ”
+            </p>
+          )}
+        </div>
+
+        {/* 操作ボタン */}
+        <div className="w-full flex gap-2">
+          <button
+            onClick={handleShareImage}
+            className="flex-1 py-3 rounded-2xl bg-[#FAF8F3] text-[#1D1D1B] text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg hover:bg-white transition-all"
+          >
+            {savedToast ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+            <span>{savedToast ? '画像を保存しました' : '9:16 シェア画像保存'}</span>
+          </button>
+
+          <button
+            onClick={() => onDelete(receipt.id)}
+            className="p-3 rounded-2xl bg-white/15 border border-white/20 text-stone-200 hover:bg-red-500/80 hover:text-white transition-colors"
+            title="削除"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+
+          <button
+            onClick={onClose}
+            className="p-3 rounded-2xl bg-white/15 border border-white/20 text-stone-200 hover:bg-white/25 transition-colors"
+            title="閉じる"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 9. MAIN APPLICATION (時間帯連動シングルキャンバス)
+// ============================================================================
+
+function detectCurrentAtmosphereKey() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 11) return 'morning';
+  if (hour >= 11 && hour < 19) return 'evening';
+  return 'night';
+}
+
+export default function App() {
+  const [atmosphereKey, setAtmosphereKey] = useState(detectCurrentAtmosphereKey);
+  const atmosphere = ATMOSPHERE_THEMES[atmosphereKey];
+
+  const [receipts, setReceipts] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ipuku_receipts_v2');
+      return saved ? JSON.parse(saved) : INITIAL_ARCHIVE_RECEIPTS;
+    } catch {
+      return INITIAL_ARCHIVE_RECEIPTS;
+    }
+  });
+
+  const [isDiagnosisOpen, setIsDiagnosisOpen] = useState(false);
+  const [quickTuneTea, setQuickTuneTea] = useState(null);
+  const [activeTimerSession, setActiveTimerSession] = useState(null);
+  const [completedSession, setCompletedSession] = useState(null);
+  const [selectedReceipt, setSelectedReceipt] = useState(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ipuku_receipts_v2', JSON.stringify(receipts));
+    } catch {}
+  }, [receipts]);
+
+  const recommendedTeaList = useMemo(
+    () => atmosphere.recommendedTeas.map((id) => TEA_DATABASE[id]).filter(Boolean),
+    [atmosphere]
+  );
+
+  const handleStartTimer = (sessionData) => {
+    setIsDiagnosisOpen(false);
+    setQuickTuneTea(null);
+    setActiveTimerSession(sessionData);
+  };
+
+  const handleTimerComplete = () => {
+    const finished = activeTimerSession;
+    setActiveTimerSession(null);
+    setCompletedSession(finished);
+  };
+
+  const handleSaveReceipt = (newReceipt) => {
+    setReceipts((prev) => [newReceipt, ...prev]);
+    setCompletedSession(null);
+  };
+
+  const handleDeleteReceipt = (id) => {
+    setReceipts((prev) => prev.filter((r) => r.id !== id));
+    setSelectedReceipt(null);
+  };
+
+  return (
+    <div
+      className={`min-h-screen transition-colors duration-700 font-sans relative overflow-x-hidden ${atmosphere.bgClass} ${atmosphere.textMain}`}
+    >
+      {/* カスタムスタイル：湯気・気泡・波紋・感熱紙ギザギザエッジ・バーコード */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Shippori+Mincho:wght@500;600;700&display=swap');
+
+        .font-serif {
+          font-family: 'Shippori Mincho', serif;
+        }
+        .font-sans {
+          font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+          display: none;
+        }
+        .no-scrollbar {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+        @keyframes steamRise {
+          0% { transform: translateY(12px) scaleY(0.95); opacity: 0; }
+          40% { opacity: 0.65; }
+          100% { transform: translateY(-20px) scaleY(1.06); opacity: 0; }
+        }
+        .steam-wisp-1 { animation: steamRise 4.2s ease-in-out infinite; }
+        .steam-wisp-2 { animation: steamRise 5.0s ease-in-out 1.1s infinite; }
+        .steam-wisp-3 { animation: steamRise 4.6s ease-in-out 2.2s infinite; }
+
+        @keyframes bubbleRise {
+          0% { transform: translateY(0) scale(0.7); opacity: 0; }
+          25% { opacity: 0.75; }
+          100% { transform: translateY(-135px) scale(1.15); opacity: 0; }
+        }
+
+        @keyframes waveSlide {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
+        }
+        .wave-motion { animation: waveSlide 7s linear infinite; }
+
+        @keyframes rippleExpand {
+          0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0.85; }
+          100% { transform: translate(-50%, -50%) scale(3.4); opacity: 0; }
+        }
+        .ripple-expand { animation: rippleExpand 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        .animate-fadeIn { animation: fadeIn 0.22s ease-out forwards; }
+
+        /* 感熱紙レシートのギザギザ下端・上端 */
+        .receipt-bottom-edge {
+          mask-image: linear-gradient(to bottom, black calc(100% - 8px), transparent calc(100% - 8px)),
+            radial-gradient(circle at 8px 100%, transparent 6px, black 6.5px);
+          mask-size: 100% 100%, 16px 10px;
+          mask-position: top left, bottom left;
+          mask-repeat: no-repeat, repeat-x;
+        }
+        .barcode-stripes {
+          background-image: repeating-linear-gradient(
+            90deg,
+            #1D1D1B 0px,
+            #1D1D1B 2px,
+            transparent 2px,
+            transparent 5px,
+            #1D1D1B 5px,
+            #1D1D1B 9px,
+            transparent 9px,
+            transparent 11px
+          );
+        }
+      `}</style>
+
+      {/* 背景の空気感オーブ（朝霧・黄昏・月夜で色調が変化） */}
+      <div
+        style={{ backgroundColor: atmosphere.orb1 }}
+        className="fixed -top-24 -right-20 w-80 h-80 rounded-full blur-3xl pointer-events-none transition-colors duration-700"
+      />
+      <div
+        style={{ backgroundColor: atmosphere.orb2 }}
+        className="fixed top-64 -left-24 w-72 h-72 rounded-full blur-3xl pointer-events-none transition-colors duration-700"
+      />
+
+      {/* メインコンテナ */}
+      <div className="relative z-10 max-w-lg mx-auto px-5 pb-16 pt-6">
+        {/* ① ヘッダー ＆ 時間帯空気感スイッチャー */}
+        <header className="pb-6 space-y-4">
+          <div className="flex items-end justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="font-serif text-2xl font-bold tracking-[0.2em]">IPUKU</h1>
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full border tracking-wider ${
+                    atmosphere.isDark
+                      ? 'border-white/20 text-stone-300'
+                      : 'border-stone-300 text-stone-500'
+                  }`}
+                >
+                  一服
+                </span>
+              </div>
+              <p className={`text-xs mt-1 ${atmosphere.textSub}`}>{atmosphere.greeting}</p>
+            </div>
+
+            <span className={`text-[11px] font-mono ${atmosphere.textSub}`}>
+              RCPT {String(receipts.length).padStart(2, '0')}
+            </span>
+          </div>
+
+          {/* 朝霧 / 黄昏 / 月夜の茶室 空気感切替ピル */}
+          <div
+            className={`grid grid-cols-3 gap-1.5 p-1 rounded-2xl border backdrop-blur-sm ${
+              atmosphere.isDark
+                ? 'bg-white/5 border-white/10'
+                : 'bg-black/[0.04] border-black/5'
+            }`}
+          >
+            {Object.values(ATMOSPHERE_THEMES).map((mode) => {
+              const active = atmosphereKey === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  onClick={() => setAtmosphereKey(mode.id)}
+                  className={`py-2 px-2 rounded-xl text-[11px] font-medium transition-all flex flex-col items-center ${
+                    active
+                      ? atmosphere.isDark
+                        ? 'bg-white/15 text-white shadow-sm'
+                        : 'bg-white text-stone-900 shadow-sm'
+                      : atmosphere.isDark
+                      ? 'text-stone-400 hover:text-stone-200'
+                      : 'text-stone-500 hover:text-stone-800'
+                  }`}
+                >
+                  <span>{mode.label}</span>
+                  <span className="text-[9px] font-mono opacity-60">{mode.timeHint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </header>
+
+        {/* ② メインCTA：気分スワイプ診断 */}
+        <section className="mb-8">
+          <button
+            onClick={() => setIsDiagnosisOpen(true)}
+            className={`w-full text-left rounded-3xl p-6 shadow-xl active:scale-[0.99] transition-all relative overflow-hidden group ${atmosphere.ctaBg}`}
+          >
+            <div
+              style={{ backgroundColor: atmosphere.accentHex }}
+              className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full opacity-30 blur-2xl group-hover:scale-110 transition-transform duration-500"
+            />
+
+            <div className="relative z-10 flex items-center justify-between">
+              <div className="space-y-2 pr-4">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[10px] tracking-widest uppercase">
+                  <Sparkles className="w-3 h-3 text-amber-300" />
+                  <span>3 SWIPES + SENSORY TUNE</span>
+                </div>
+                <h2 className="font-serif text-xl sm:text-2xl font-semibold leading-snug">
+                  今の気分から、
+                  <br />
+                  今日の一服を調合する
+                </h2>
+                <p className="text-xs opacity-75">
+                  スワイプ診断 ＋ 長押し湯温・波紋濃さで直感抽出
+                </p>
+              </div>
+
+              <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 group-hover:translate-x-1 transition-transform">
+                <ChevronRight className="w-6 h-6" />
+              </div>
+            </div>
+          </button>
+        </section>
+
+        {/* ③ 時間帯のおすすめ茶葉（タップで長押し湯温＆波紋チューナー起動） */}
+        <section className="mb-9">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className={`text-xs font-semibold tracking-wider ${atmosphere.textSub}`}>
+              「{atmosphere.label}」におすすめの一服
+            </h3>
+            <span className={`text-[10px] ${atmosphere.textSub}`}>タップで湯温・濃さ調整</span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            {recommendedTeaList.map((tea) => (
+              <button
+                key={tea.id}
+                onClick={() => setQuickTuneTea(tea)}
+                className={`p-3.5 rounded-2xl border text-left transition-all active:scale-95 shadow-sm flex flex-col justify-between min-h-[104px] ${atmosphere.surfaceClass} hover:border-stone-400`}
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    style={{ backgroundColor: tea.leafHighlight }}
+                    className="w-2.5 h-2.5 rounded-full"
+                  />
+                  <span className={`text-[10px] font-mono ${atmosphere.textSub}`}>
+                    {tea.defaultTemp}℃
+                  </span>
+                </div>
+
+                <div className="mt-3">
+                  <div className="font-serif text-sm font-bold leading-snug">{tea.name}</div>
+                  <div className={`text-[10px] mt-0.5 truncate ${atmosphere.textSub}`}>
+                    {tea.category}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* ④ ちぎって集めた「感熱紙レシート＆おみくじ」アーカイブ */}
+        <section>
+          <div className="flex items-center justify-between mb-3.5">
+            <h3 className={`text-xs font-semibold tracking-wider ${atmosphere.textSub}`}>
+              集めた一服レシート（おみくじ履歴）
+            </h3>
+            <span className={`text-[10px] ${atmosphere.textSub}`}>タップで拡大・画像保存</span>
+          </div>
+
+          {receipts.length === 0 ? (
+            <div
+              className={`rounded-3xl border border-dashed p-8 text-center text-xs ${
+                atmosphere.isDark
+                  ? 'border-white/15 text-stone-400'
+                  : 'border-stone-300 text-stone-400'
+              }`}
+            >
+              まだレシートがありません。お茶を淹れて最初のレシートをちぎりましょう。
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3.5">
+              {receipts.map((rcpt) => (
+                <button
+                  key={rcpt.id}
+                  onClick={() => setSelectedReceipt(rcpt)}
+                  className="bg-[#FAF8F3] text-[#1D1D1B] p-4 text-left shadow-md hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.98] transition-all flex flex-col justify-between min-h-[205px] receipt-bottom-edge"
+                >
+                  <div>
+                    <div className="flex items-center justify-between font-mono text-[9px] text-stone-400 border-b border-dashed border-stone-300 pb-1.5">
+                      <span>NO.{rcpt.serialNo}</span>
+                      <span>{rcpt.dateStr.split('  ')[0]}</span>
+                    </div>
+
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <span
+                        style={{
+                          background: `linear-gradient(135deg, ${rcpt.foilColors[0]}, ${rcpt.foilColors[1]})`
+                        }}
+                        className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-[8px] font-serif font-bold text-white"
+                      >
+                        済
+                      </span>
+                      <div className="font-serif text-base font-bold leading-tight truncate">
+                        {rcpt.teaName}
+                      </div>
+                    </div>
+
+                    <div className="font-mono text-[9px] text-stone-500 mt-1.5">
+                      {rcpt.temp}℃ / {'◎'.repeat(rcpt.strengthTaps || 2)} / {rcpt.vessel}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 pt-2 border-t border-dashed border-stone-300 space-y-1">
+                    {rcpt.omikuji && (
+                      <div className="font-serif text-[10px] font-bold text-stone-800">
+                        おみくじ：{rcpt.omikuji.rank}
+                      </div>
+                    )}
+                    <div className="text-[10px] font-medium text-stone-600 truncate">
+                      {rcpt.tag}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* クイック選択時の「長押し湯温＆波紋濃さ」チューナーシート */}
+      {quickTuneTea && (
+        <div
+          onClick={() => setQuickTuneTea(null)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm animate-fadeIn"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-[#F7F6F2] text-[#1C1C1A] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden"
+          >
+            <div className="pt-3.5 pb-2 px-5 flex items-center justify-between border-b border-black/5">
+              <span className="text-[10px] font-mono tracking-widest text-stone-400">
+                SENSORY BREW TUNE
+              </span>
+              <button
+                onClick={() => setQuickTuneTea(null)}
+                className="p-1.5 rounded-full hover:bg-black/5 text-stone-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <SensoryBrewTuner
+              tea={quickTuneTea}
+              onStartTimer={handleStartTimer}
+              onClose={() => setQuickTuneTea(null)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* 気分スワイプ診断モーダル */}
+      {isDiagnosisOpen && (
+        <DiagnosisModal
+          onClose={() => setIsDiagnosisOpen(false)}
+          onSelectTea={handleStartTimer}
+        />
+      )}
+
+      {/* ジェネラティブ開葉タイマー */}
+      {activeTimerSession && (
+        <GenerativeTeaTimer
+          session={activeTimerSession}
+          atmosphere={atmosphere}
+          onCancel={() => setActiveTimerSession(null)}
+          onComplete={handleTimerComplete}
+        />
+      )}
+
+      {/* 感熱紙レシート印刷 ＆ 指でちぎるおみくじモーダル */}
+      {completedSession && (
+        <ThermalReceiptPrinterModal
+          session={completedSession}
+          atmosphere={atmosphere}
+          serialCount={receipts.length}
+          onSaveReceipt={handleSaveReceipt}
+          onDiscard={() => setCompletedSession(null)}
+        />
+      )}
+
+      {/* アーカイブレシート詳細モーダル */}
+      {selectedReceipt && (
+        <ReceiptDetailModal
+          receipt={selectedReceipt}
+          onClose={() => setSelectedReceipt(null)}
+          onDelete={handleDeleteReceipt}
+        />
+      )}
+    </div>
+  );
+}
